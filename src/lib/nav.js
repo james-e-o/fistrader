@@ -11,5 +11,6 @@ export const sidebarItems = [
   { label: "Signals", href: "/dashboard/signals", icon: "chart" },
   { label: "Journal", href: "/dashboard/journal", icon: "book", children: journalSections },
   { label: "MT Accounts", href: "/dashboard/accounts", icon: "wallet" },
+  { label: "Partnerships", href: "/dashboard/partnerships", icon: "users" },
   { label: "Settings", href: "/dashboard/settings", icon: "settings" },
 ];

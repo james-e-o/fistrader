@@ -57,7 +57,7 @@ export default function Home() {
             {[
               ["chart", "Automated signals", "Entry, SL and TP on every setup."],
               ["book", "Forex journal", "Trades log themselves from your account."],
-              ["shield", "MT4 / MT5 sync", "Read-only. We never place trades."],
+              ["shield", "MT5 sync", "Read-only. We never place trades."],
             ].map(([icon, title, copy]) => <div className={`${card} p-4`} key={title}><div className="mb-3 grid size-9 place-items-center rounded-md bg-[rgba(240,68,127,.14)] text-[#ff83a8]"><Icon name={icon} size={18} /></div><h3 className="mb-1 text-[14px] font-extrabold tracking-[-.01em]">{title}</h3><p className="m-0 text-[12px] leading-[1.5] text-(--muted)">{copy}</p></div>)}
           </div>
         </div>
@@ -82,7 +82,7 @@ export default function Home() {
           <article className={`${card} min-h-67.5 p-7.25`}><Edge /><div className="grid size-12 place-items-center rounded-md bg-[rgba(240,68,127,.14)] text-[#ff83a8]"><Icon name="chart" size={23} /></div><h3 className="mt-5.5 mb-2.25 text-[23px] font-extrabold tracking-[-.035em]">Automated forex trading signals</h3><p className="max-w-112.5 leading-[1.65] text-(--muted)">View BUY and SELL setups with entry, stop loss, take profit, timeframe, risk-to-reward and status updates from active through to close.</p><div className="mt-4.5 flex flex-wrap gap-2"><span className={chip}>Major forex pairs</span><span className={chip}>Clear entry &amp; exit levels</span><span className={chip}>Active / TP / SL status</span></div><div className="mt-5.25"><a className={`${btnSm} ${grad}`} href="#signals">See sample signals <Icon name="arrow" size={14} /></a></div></article>
           <article className={`${card} min-h-55 p-7.25`}><Edge /><div className="grid size-12 place-items-center rounded-md bg-[rgba(240,68,127,.14)] text-[#ff83a8]"><Icon name="plus" size={23} /></div><h3 className="mt-5.5 mb-2.25 text-[23px] font-extrabold tracking-[-.035em]">Your own signals</h3><p className="max-w-112.5 leading-[1.65] text-(--muted)">Create and manage your own setups alongside our signal feed.</p><div className="mt-3.75 text-xs font-extrabold uppercase tracking-[.08em] text-[#ff9ab7]">Coming soon</div></article>
         </div>
-        <div className="mt-5.5 flex items-center justify-center gap-2.25 text-center text-xs text-(--muted) max-[700px]:flex-wrap max-[700px]:items-start max-[700px]:leading-6" id="journal"><Icon name="book" size={17} /><span><strong className="text-[#dcd5e8]">Also available:</strong> a forex journal that syncs your trades from MT4 or MT5 accounts.</span><Link className="inline-flex items-center gap-1.25 font-extrabold text-[#ff8cad]" href="/signup">Explore FISTrader <Icon name="arrow" size={13} /></Link></div>
+        <div className="mt-5.5 flex items-center justify-center gap-2.25 text-center text-xs text-(--muted) max-[700px]:flex-wrap max-[700px]:items-start max-[700px]:leading-6" id="journal"><Icon name="book" size={17} /><span><strong className="text-[#dcd5e8]">Also available:</strong> a forex journal that syncs your trades from MT5 accounts.</span><Link className="inline-flex items-center gap-1.25 font-extrabold text-[#ff8cad]" href="/signup">Explore FISTrader <Icon name="arrow" size={13} /></Link></div>
       </div>
     </section>
 
