@@ -4,25 +4,27 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import PageHeading from "@/components/dashboard/PageHeading";
+import { useAccountData } from "@/components/context/AccountContext";
 import supabase from "@/lib/supabaseClient";
 
 const fieldClassName = "min-h-11.5 w-full rounded-[11px] border border-[var(--line)] bg-[rgba(8,4,18,.38)] px-3.25 text-[var(--text)] outline-none focus:border-[rgba(240,68,127,.72)] focus:ring-[3px] focus:ring-[rgba(240,68,127,.12)]";
 
 export default function NewPartnershipPage() {
   const router = useRouter();
+  const { accounts, loading: accountsLoading, error: accountsError } = useAccountData();
   const [user, setUser] = useState(null);
-  const [accounts, setAccounts] = useState([]);
   const [accountId, setAccountId] = useState("");
   const [username, setUsername] = useState("");
   const [recipient, setRecipient] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [userLoading, setUserLoading] = useState(true);
   const [working, setWorking] = useState(false);
   const [error, setError] = useState("");
+  const selectedAccountId = accountId || accounts[0]?.id || "";
 
   useEffect(() => {
     let active = true;
 
-    async function loadAccounts() {
+    async function loadUser() {
       try {
         const {
           data: { user: authUser },
@@ -33,27 +35,15 @@ export default function NewPartnershipPage() {
           throw new Error("Your session could not be verified. Please sign in again.");
         }
 
-        const { data, error: accountError } = await supabase
-          .from("trade_accounts")
-          .select("id, account_name")
-          .eq("owner", authUser.id)
-          .order("created_at", { ascending: false });
-
-        if (accountError) throw accountError;
-        if (active) {
-          const ownAccounts = data ?? [];
-          setUser(authUser);
-          setAccounts(ownAccounts);
-          setAccountId(ownAccounts[0]?.id ?? "");
-        }
+        if (active) setUser(authUser);
       } catch (loadError) {
-        if (active) setError(`Your accounts could not be loaded: ${loadError.message}`);
+        if (active) setError(`Your session could not be loaded: ${loadError.message}`);
       } finally {
-        if (active) setLoading(false);
+        if (active) setUserLoading(false);
       }
     }
 
-    loadAccounts();
+    loadUser();
     return () => {
       active = false;
     };
@@ -84,7 +74,7 @@ export default function NewPartnershipPage() {
   }
 
   async function sendInvitation() {
-    if (!user || !accountId || !recipient) {
+    if (!user || !selectedAccountId || !recipient) {
       setError("Select one of your accounts and find a partner before sending.");
       return;
     }
@@ -98,7 +88,7 @@ export default function NewPartnershipPage() {
       const { error: insertError } = await supabase
         .from("account_partnerships")
         .insert({
-          trade_account: accountId,
+          trade_account: selectedAccountId,
           requester_id: user.id,
           target_id: recipient.id,
           status: "pending",
@@ -134,9 +124,13 @@ export default function NewPartnershipPage() {
         </p>
       )}
 
-      {loading ? (
+      {userLoading || accountsLoading ? (
         <section className="max-w-180 rounded-[18px] border border-[var(--line)] bg-[var(--surface)] p-8 text-sm text-[var(--muted)]">
           Loading your accounts…
+        </section>
+      ) : accountsError ? (
+        <section className="max-w-180 rounded-[18px] border border-[rgba(251,113,133,.3)] bg-[rgba(251,113,133,.09)] p-5 text-[13px] text-[#ffc0cd]" role="alert">
+          Your account context could not load your accounts: {accountsError}
         </section>
       ) : accounts.length === 0 ? (
         <section className="max-w-180 rounded-[18px] border border-[var(--line)] bg-[var(--surface)] p-6.5">
@@ -144,8 +138,8 @@ export default function NewPartnershipPage() {
           <p className="mb-4 mt-2 text-[13px] text-[var(--muted)]">
             You can invite a partner after you have an MT5 account.
           </p>
-          <Link className="text-[13px] font-bold text-[#ff8cad]" href="/dashboard/accounts">
-            Go to MT accounts →
+          <Link className="text-[13px] font-bold text-[#ff8cad]" href="/dashboard/accounts/new">
+            Add an MT5 account →
           </Link>
         </section>
       ) : (
@@ -157,13 +151,13 @@ export default function NewPartnershipPage() {
             Account to share
             <select
               className={fieldClassName}
-              value={accountId}
+              value={selectedAccountId}
               onChange={(event) => setAccountId(event.target.value)}
               required
             >
               {accounts.map((account) => (
                 <option key={account.id} value={account.id}>
-                  {account.account_name || `Account ${account.id.slice(0, 8)}`}
+                  {account.name}
                 </option>
               ))}
             </select>

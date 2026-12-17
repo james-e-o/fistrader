@@ -9,6 +9,7 @@ The account-partnership migration implements the proposed relationship table and
 | Table | Purpose |
 | --- | --- |
 | `trade_accounts` | One user's MT5 trading accounts |
+| `connection_modes` | Database-managed MT5 connection-mode labels and availability |
 | `fx_mt5_python_sync` | MT5 connection/sync metadata for an account |
 | `mt_balance_history` | Deposit, withdrawal, and balance adjustment history |
 | `mt_trade_history` | Trades synced from MT5 |
@@ -21,6 +22,19 @@ The account-partnership migration implements the proposed relationship table and
 ## Currencies, account, and MT5 sync tables
 
 `fx_manual_sync` and manual trade tables are intentionally omitted. `trade_platform` is retained for compatibility, but new records should use `MT5`.
+
+The `connection_modes` table controls the modes offered by the account form:
+
+| Column | Type | Purpose |
+| --- | --- | --- |
+| `key` | text, primary key | Stable mode key referenced by `trade_accounts.connection_mode` |
+| `label` | text | User-facing mode label |
+| `description` | text | User-facing description |
+| `is_enabled` | boolean | Whether users can select this mode |
+| `disabled_reason` | text | Reason displayed when the mode is disabled |
+| `sort_order` | integer | Order in which modes are presented |
+
+The seeded rows are `standard` (label `Standard sync`, enabled) and `live` (label `Live terminal`, disabled with reason `Coming soon`).
 
 ```sql
 create table public.currencies (
@@ -38,6 +52,10 @@ create table public.trade_accounts (
   created_at timestamptz not null default now(),
   owner uuid references auth.users (id) on update cascade on delete cascade,
   account_name text,
+  connection_mode text references public.connection_modes (key),
+  connection_status text check (connection_status in (
+    'pending', 'connecting', 'connected', 'disconnected', 'error'
+  )),
   asset_class public.asset_type default 'Forex'::public.asset_type,
   synchronization text,
   broker text,
@@ -66,6 +84,7 @@ create table public.fx_mt5_python_sync (
   login bigint,
   server text,
   sync_status text,
+  live_terminal_id text,
   last_sync_at timestamptz,
   password text,
   error text,
@@ -99,9 +118,36 @@ Adjustments from the supplied DDL:
 - `fx_mt5_python_sync.trade_account` is required and has no random UUID default. A sync row must reference its real account.
 - `login` is `bigint` here rather than `integer`, so large MT5 login numbers are not truncated.
 - `trade_accounts.currency` references the canonical three-character `currencies.code`; the account stores the code, not the display symbol.
+- `trade_accounts.connection_mode` references `connection_modes.key`; availability is controlled by `connection_modes.is_enabled`, not by client-side constants.
+- `trade_accounts.connection_status` is server-managed and is limited to `pending`, `connecting`, `connected`, `disconnected`, or `error`. Browser code must display it only and never write it.
+- A database trigger rejects choosing a disabled mode with code `23514` and message `Connection mode "x" is not available.` The foreign key prevents referencing a missing mode. The MT5 Edge Function returns status `422` with code `CONNECTION_MODE_UNAVAILABLE` for a missing or disabled mode.
+- `fx_mt5_python_sync.live_terminal_id` is reserved and must never be readable or writable from browser code. Browser queries must enumerate safe sync columns and must not use `select("*")` on this table.
 - `password` is sensitive integration data. Never select it into browser-facing queries or expose it to partners; use a secure server-side/encrypted credential strategy.
 - Do not add a manual-sync alternative to account or trade loading.
 - The unique constraint on `currencies.code` already creates an index, so a second non-unique code index is unnecessary.
+
+## MT5 connection modes
+
+- The account form and account list load modes from `public.connection_modes`, ordered by `sort_order`. Disabled modes remain visible with their `disabled_reason`, but cannot be selected. The default is the first enabled mode.
+- The account-creation Edge Function validates that the requested mode exists and is enabled before connecting. The database trigger independently enforces the same rule.
+- To enable Live terminal mode:
+
+  ```sql
+  update public.connection_modes
+  set is_enabled = true
+  where key = 'live';
+  ```
+
+- To disable a mode and set its displayed reason:
+
+  ```sql
+  update public.connection_modes
+  set is_enabled = false,
+      disabled_reason = 'Coming soon'
+  where key = 'live';
+  ```
+
+- The investor password is submitted to the existing Edge Functions only after confirmation. It is kept in page memory only for the connection/history sequence, never written to browser storage, and must never be selected into other browser-facing queries.
 
 ## Balance and trade history tables
 
@@ -254,6 +300,14 @@ The invitation flow resolves an exact username through `public.lookup_partnershi
 
 ## Routes
 
+Keep account management separate from the account creation form:
+
+- `/dashboard/accounts` — lists accounts and links to account creation.
+- `/dashboard/accounts/new` — collects account details and connection mode.
+- `/dashboard/accounts/[accountId]` — shows one account's connection details, trade history, and balance history.
+
+`AccountDataProvider` lives under `src/components/context/` and wraps the dashboard. It supplies owned accounts and their MT5 trades and balances to account details, journal creation, and partnership invitation forms. Its browser query explicitly excludes sync passwords and live-terminal identifiers. The journal list still queries journal rows separately instead of loading trade history for that view.
+
 Keep the partnership collection beside accounts and journals:
 
 - `/dashboard/partnerships` — lists accounts shared by you, accounts shared with you, and pending invitations.
@@ -269,5 +323,7 @@ The `trade_account` foreign key connects a partnership to its account. Account p
 2. Ensure `public.mark_trade_as_journaled()` exists, then apply the journal migration after the MT5 account and trade-history schema.
 3. Seed `currencies` with the supported ISO codes, then apply the currency foreign-key migration. It fails with the existing invalid account currency values if they do not have matching currency rows.
 4. Apply the account-partnership migration after the account/trade tables; it expands the old status set, replaces the permanent unique pair constraint with one active row per pair, and adds expiry/revocation fields.
-5. Review the `account_partnerships` table and its RLS before enabling invitations.
-6. Do not drop legacy tables until production queries and foreign keys have been checked. The new app should simply stop using manual-sync tables.
+5. Apply `20261204000000_add_mt5_connection_modes.sql` after `trade_accounts` and `fx_mt5_python_sync` exist.
+6. Apply `connection_modes_migration.sql` after the earlier account-mode migration. Do not deploy it until the exact migration SQL is available and reviewed.
+7. Review the `account_partnerships` table and its RLS before enabling invitations.
+8. Do not drop legacy tables until production queries and foreign keys have been checked. The new app should simply stop using manual-sync tables.

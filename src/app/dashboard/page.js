@@ -1,9 +1,9 @@
 import Link from "next/link";
 import AdBanner from "@/components/dashboard/AdBanner";
-import { SignalRow, signals } from "@/components/dashboard/SignalCard";
+import { SignalRow } from "@/components/dashboard/SignalCard";
 import StatCard from "@/components/dashboard/StatCard";
 import PageHeading from "@/components/dashboard/PageHeading";
-import { dashboardStats } from "@/lib/data";
+import { dashboardStats, signals } from "@/lib/data";
 import { Icon } from "@/components/Icons";
 
 export default function DashboardPage() {
